@@ -87,23 +87,21 @@ you can enable them via `"linkPreviewAllowPrivate": true`.
 
 ### Link cards
 
-Pages consisting mostly of links can render them as a grid of cards (image, title, description,
-your note). Either put the following line anywhere into a page:
+A list of links can be rendered as a grid of cards (image, title, description, your note).
+Just put the following comment right before the list:
 
-```
+```markdown
 <!-- riki:link-cards -->
+* [Some article](https://example.com/article) - my note about it
+* <https://example.com/other>
+* Tools
+    * [Tool A](https://example.com/a): nested lists are supported
 ```
 
-or turn the mode on for a whole directory in its `metadata.json`:
-
-```json
-{"linkCards": true}
-```
-
-Converted are lists where *every* item starts with an external link (text after the link
-becomes the card's note, a leading separator like ` - ` or `: ` is removed) and top-level
-paragraphs containing just an external link (plus an optional short note). Other lists and
-links in a running text stay untouched. Link cards require `linkPreviewCacheDir` to be set.
+Items starting with an external link become cards (text after the link becomes the card's note,
+a leading separator like ` - ` or `: ` is removed). Nested lists are rendered flat; items without
+a leading external link (e.g. a group name like *Tools* above) are kept as full-width labels.
+Link cards require `linkPreviewCacheDir` to be set.
 
 ### Directory index
 

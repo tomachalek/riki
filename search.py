@@ -268,6 +268,12 @@ class FulltextWriter(Fulltext):
         self._writer.delete_documents_by_term("path", path)
         self.add_document(path, md_text)
 
+    def delete_document(self, path: str):
+        """
+        Remove any indexed version of the document at the path.
+        """
+        self._writer.delete_documents_by_term("path", path)
+
     def add_document(self, path: str, md_text: str):
         """
         Add a document to the index.

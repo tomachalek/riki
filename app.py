@@ -15,7 +15,6 @@
 import asyncio
 import hashlib
 import os
-import re
 import shutil
 import sys
 import tempfile
@@ -102,9 +101,6 @@ def path_dir_elms(path: str) -> List[Tuple[str, str]]:
     return ans
 
 
-LINK_CARDS_MARKER = re.compile(r'<!--\s*riki:link-cards\s*-->')
-
-
 def load_markdown(path: str) -> Tuple[str, str]:
     """
     Loads a markdown file and returns an HTML code
@@ -117,10 +113,17 @@ def load_markdown(path: str) -> Tuple[str, str]:
     """
     with open(path) as page_file:
         source = page_file.read()
+    return render_markdown(source), source
+
+
+def render_markdown(source: str) -> str:
+    """
+    Transforms a markdown source into HTML (using the configured extensions)
+    """
     return markdown.markdown(
         source,
         extensions=conf.markdown_extensions,
-        extension_configs=markdown_config), source
+        extension_configs=markdown_config)
 
 
 routes = web.RouteTableDef()
@@ -134,9 +137,6 @@ class DirMetadata(DataClassJsonMixin):
     directory_type: Optional[str] = 'page'
 
     description: Optional[str] = None
-
-    # render lists of external links as cards (see also LINK_CARDS_MARKER for a per-page setting)
-    link_cards: bool = False
 
 
 class ActionHelper:
@@ -329,12 +329,10 @@ class Page(Action):
         # transform the page
         dir_exists = files.page_is_dir(curr_dir_fs)
         status = 200
-        link_cards = False
         if files.page_exists(page_fs_path):
             page_info = files.get_version_info(self.data_dir, page_fs_path)
-            html, source = load_markdown(page_fs_path)
+            html, _ = load_markdown(page_fs_path)
             inner_html = Markup(html)  # noqa: S704 - trusted wiki content
-            link_cards = self.dir_metadata.link_cards or bool(LINK_CARDS_MARKER.search(source))
             page_template = 'page.html'
         elif page_name == 'index' and dir_exists:
             inner_html = ''
@@ -355,7 +353,6 @@ class Page(Action):
             'page_path': self.riki_path,
             'curr_dir_name': self.get_current_dirname(curr_dir),
             'new_page_dir': curr_dir,
-            'link_cards': link_cards,
             'upload_error': UPLOAD_ERRORS.get(self.url_arg('upload_error') or ''),
             'uploaded': self.url_arg('uploaded'),
         }
@@ -503,10 +500,25 @@ class Edit(Action):
             raise web.HTTPBadRequest(text='Only regular pages can be edited')
         return page_path, fs_path
 
+    def _default_message(self, page_path: str) -> str:
+        exists = os.path.isfile(os.path.join(self.data_dir, f'{page_path}.md'))
+        return f'{"update" if exists else "create"} /{page_path}'
+
     def _render(self, page_path: str, content: str, base_hash: str, message: str = '',
                 error: Optional[str] = None, status: int = 200):
         curr_dir = os.path.dirname(page_path)
+        try:
+            assets = sorted(
+                os.path.basename(x) for x in files.list_files(
+                    os.path.join(self.data_dir, curr_dir), _is_asset, recursive=False))
+        except FileNotFoundError:  # a new page in a not yet existing directory
+            assets = []
+        if not message:
+            message = self._default_message(page_path)
         resp = self.response_html('edit.html', {
+            'curr_dir': curr_dir,
+            'images': [x for x in assets if files.file_is_image(x)],
+            'assets': assets,
             'page_path': page_path,
             'page_name': os.path.basename(page_path),
             'path_elms': path_dir_elms(curr_dir),
@@ -540,8 +552,7 @@ class Edit(Action):
     def _post(self, content: str, message: str, base_hash: str):
         page_path, fs_path = self._page_location()
         if not message:
-            return self._render(
-                page_path, content, base_hash, message, error='Please enter a commit message.', status=400)
+            message = self._default_message(page_path)
 
         with _edit_lock:
             original = _read_page_source(fs_path)
@@ -597,6 +608,84 @@ UPLOAD_ERRORS = {
     'empty': 'No file selected or the file is empty.',
     'commit': 'Failed to commit the file - nothing has been saved (see the log for details).',
 }
+
+
+@routes.view('/_edit_preview')
+class EditPreview(Action):
+    """
+    Renders a (not yet saved) markdown source posted by the page editor
+    and returns the resulting HTML fragment.
+    """
+
+    async def post(self):
+        if not conf.enable_editing:
+            raise web.HTTPForbidden(text='Page editing is disabled')
+        form = await self.request.post()
+        content = str(form.get('content', '')).replace('\r\n', '\n')
+        html = await run_blocking(lambda: render_markdown(content))
+        return web.Response(text=html, content_type='text/html', headers={'Cache-Control': 'no-store'})
+
+
+def _is_asset(filename: str) -> bool:
+    """
+    Tests whether a file is a page asset (i.e. an uploadable file) which can be removed via the editor.
+    Directory metadata are excluded as they are part of the wiki configuration.
+    """
+    name = os.path.basename(filename)
+    return (name != 'metadata.json' and '.' in name
+            and name.rsplit('.', 1)[1].lower() in appconf.UPLOAD_EXTENSIONS)
+
+
+@routes.view('/_delete_file')
+class DeleteFile(Action):
+    """
+    Removes an asset file (image, PDF, ...), commits the removal to the Mercurial
+    repository and removes the file from the fulltext index. Responds with JSON.
+    """
+
+    async def post(self):
+        if not conf.enable_editing:
+            raise web.HTTPForbidden(text='Editing is disabled')
+        form = await self.request.post()
+        return await run_blocking(lambda: self._delete(str(form.get('path', ''))))
+
+    @staticmethod
+    def _error(status: int, message: str):
+        return web.json_response({'ok': False, 'error': message}, status=status)
+
+    def _delete(self, path: str):
+        elms = [x for x in path.split('/') if x]
+        if not elms or any(x.startswith('.') for x in elms) or not _is_asset(elms[-1]):
+            return self._error(400, 'Invalid file path')
+        data_root = os.path.realpath(self.data_dir)
+        fs_path = os.path.realpath(os.path.join(data_root, *elms))
+        if not fs_path.startswith(data_root + os.sep):
+            return self._error(400, 'Invalid file path')
+        rel_path = os.path.relpath(fs_path, data_root)
+
+        with _edit_lock:
+            if not os.path.isfile(fs_path):
+                return self._error(404, 'File not found')
+            # keep a backup in case the commit fails (hidden from listings)
+            backup_path = os.path.join(os.path.dirname(fs_path), f'.riki-delete-{os.path.basename(fs_path)}')
+            os.replace(fs_path, backup_path)
+            try:
+                files.commit_file(self.data_dir, rel_path, f'Remove {rel_path}', conf.hg_commit_user)
+            except Exception:
+                logger.exception('failed to commit removal of %s', rel_path)
+                os.replace(backup_path, fs_path)
+                return self._error(500, 'Failed to commit the removal (nothing has been removed)')
+            os.unlink(backup_path)
+            if conf.search_index_dir and rel_path.rsplit('.', 1)[-1] in ('pdf', 'txt'):
+                try:
+                    with search.FulltextWriter(conf.search_index_dir) as fw:
+                        fw.delete_document(rel_path)
+                except Exception:
+                    # the index can be rebuilt with search.py
+                    logger.exception('failed to remove %s from fulltext index', rel_path)
+
+        logger.info('removed file %s', rel_path)
+        return web.json_response({'ok': True, 'path': rel_path})
 
 
 def _sanitize_upload_name(filename: str) -> Optional[str]:

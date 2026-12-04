@@ -17,7 +17,7 @@
 /**
  * Wiki-pages functionality
  */
-define(['jquery', 'models/layout', 'katex', 'models/linkpreview'], function ($, layout, katex, linkPreview) {
+define(['jquery', 'models/layout', 'models/math', 'models/linkpreview'], function ($, layout, math, linkPreview) {
     'use strict';
 
     var lib = {};
@@ -26,19 +26,6 @@ define(['jquery', 'models/layout', 'katex', 'models/linkpreview'], function ($, 
         const url = $(link).attr('href') || '';
 
         return url.indexOf('http') === 0;
-    }
-
-    function applyKatex() {
-        const maths = document.querySelectorAll('.arithmatex');
-        for (let i = 0; i < maths.length; i++) {
-            const tex = maths[i].textContent || maths[i].innerText;
-            if (tex.startsWith('\\(') && tex.endsWith('\\)')) {
-                katex.render(tex.slice(2, -2), maths[i], {'displayMode': false});
-
-            } else if (tex.startsWith('\\[') && tex.endsWith('\\]')) {
-                katex.render(tex.slice(2, -2), maths[i], {'displayMode': true});
-            }
-        }
     }
 
     /**
@@ -119,7 +106,7 @@ define(['jquery', 'models/layout', 'katex', 'models/linkpreview'], function ($, 
     }
 
     /**
-     * @param {{appPath?: string, linkPreview?: boolean, linkCards?: boolean}} [conf]
+     * @param {{appPath?: string, linkPreview?: boolean}} [conf]
      */
     lib.init = function (conf) {
         conf = conf || {};
@@ -132,9 +119,11 @@ define(['jquery', 'models/layout', 'katex', 'models/linkpreview'], function ($, 
         });
         const root = document.querySelector('section.main');
         if (conf.linkPreview && root) {
-            linkPreview.init(root, {appPath: conf.appPath || '/', linkCards: !!conf.linkCards});
+            linkPreview.init(root, {appPath: conf.appPath || '/'});
         }
-        applyKatex();
+        if (root) {
+            math.render(root);
+        }
         highlightSearchTerms();
     };
 

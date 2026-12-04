@@ -166,6 +166,59 @@ menu .menu-alt {
     font-size: 2em;
 }
 
+menu .asset-list {
+    padding: 0 1em 1em 1.3em;
+    font-size: 0.85em;
+}
+
+menu .asset-list h3 {
+    margin: 0.5em 0;
+    font-size: 1em;
+    font-weight: normal;
+    color: #AFAFAF;
+}
+
+menu .asset-list ul {
+    margin: 0;
+    padding: 0;
+}
+
+menu .asset-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.15em 0;
+}
+
+menu .asset-list li a {
+    color: #E3FC93;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+menu .asset-list li a:hover {
+    text-decoration: underline;
+}
+
+menu .asset-list button.delete {
+    flex-shrink: 0;
+    padding: 0 0.3em;
+    background: none;
+    border: none;
+    color: #999999;
+    cursor: pointer;
+}
+
+menu .asset-list button.delete:hover {
+    color: #FF6B6B;
+}
+
+menu .asset-list .empty {
+    margin: 0;
+    color: #999999;
+}
+
 menu .metadata {
     padding: 1em;
 }
@@ -508,6 +561,112 @@ section.main form.page-editor .error {
     font-weight: bold;
 }
 
+section.main form.page-editor .toolbar {
+    display: flex;
+    gap: 0.6em;
+    align-items: center;
+}
+
+section.main form.page-editor button.toggle-preview[aria-pressed="true"] {
+    font-weight: bold;
+}
+
+section.main form.page-editor .preview-status {
+    font-size: 0.85em;
+    color: #777777;
+}
+
+section.main form.page-editor.with-preview .edit-area {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1em;
+}
+
+section.main form.page-editor .preview {
+    box-sizing: border-box;
+    /* side by side: follow the textarea height (incl. manual resizing), scroll the rest */
+    height: 0;
+    min-height: 100%;
+    overflow: auto;
+    padding: 0 1em;
+    background-color: #FFFFFF;
+    border: 1px dashed #AAAAAA;
+}
+
+@media screen and (max-width: 900px) {
+    section.main form.page-editor.with-preview .edit-area {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    section.main form.page-editor .preview {
+        height: 60vh;
+        min-height: 0;
+    }
+}
+
+dialog.image-picker {
+    width: min(900px, 90vw);
+    max-height: 80vh;
+    padding: 1em 1.2em;
+    border: 1px solid #CCCCCC;
+    border-radius: 6px;
+}
+
+dialog.image-picker::backdrop {
+    background-color: rgba(0, 0, 0, 0.4);
+}
+
+dialog.image-picker .image-picker-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+dialog.image-picker h2 {
+    margin: 0;
+    font-size: 1.1em;
+}
+
+dialog.image-picker ul.image-picker-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 0.8em;
+    list-style-type: none;
+    margin: 1em 0 0 0;
+    padding: 0;
+}
+
+dialog.image-picker ul.image-picker-list button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3em;
+    width: 100%;
+    padding: 0.4em;
+    background: none;
+    border: 1px solid #DDDDDD;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+dialog.image-picker ul.image-picker-list button:hover,
+dialog.image-picker ul.image-picker-list button:focus {
+    border-color: #888888;
+    background-color: #F4F4F4;
+}
+
+dialog.image-picker ul.image-picker-list img {
+    width: 100%;
+    height: 110px;
+    object-fit: cover;
+}
+
+dialog.image-picker ul.image-picker-list span {
+    max-width: 100%;
+    font-size: 0.8em;
+    overflow-wrap: anywhere;
+}
+
 menu form.new-page {
     display: flex;
     gap: 0.3em;
@@ -649,6 +808,16 @@ section.main .link-cards {
     margin: 1em 0 1.5em 0;
     padding: 0;
     list-style-type: none;
+}
+
+section.main .link-cards li.link-cards-label {
+    grid-column: 1 / -1;
+    margin: 0.6em 0 -0.4em 0;
+    font-weight: bold;
+}
+
+section.main .link-cards li.link-cards-label:first-child {
+    margin-top: 0;
 }
 
 section.main .link-card {
