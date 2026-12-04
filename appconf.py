@@ -27,6 +27,7 @@ class Conf:
     picture_cache_dir: str
     search_index_dir: Optional[str] = None
     markdown_extensions: List[str] = field(default_factory=lambda: [])
+    # no longer used (emoji are rendered as Unicode characters), kept for compatibility with existing configs
     emoji_cdn_url: Optional[str] = None
     app_name: str = field(default='Riki')
     # no longer used (Mercurial metadata are always UTF-8), kept for compatibility with existing configs

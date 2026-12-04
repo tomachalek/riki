@@ -1,7 +1,22 @@
 {% extends "layout.html" %}
 
-{% block menu_content %}
-Editing&#x2026;
+{% block page_list_block %}
+<div class="menu-alt">Editing&#x2026;</div>
+<div class="asset-list">
+    <h3>Files in <em>/{{ curr_dir }}</em></h3>
+    {% if assets %}
+    <ul>
+        {% for name in assets %}
+        <li data-name="{{ name }}">
+            <a href="{{ app_path }}page/{% if curr_dir %}{{ curr_dir|urlencode }}/{% endif %}{{ name|urlencode }}"
+               target="_blank">{{ name }}</a>
+            <button type="button" class="delete" title="remove {{ name }}">&#x2715;</button>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    <p class="empty"{% if assets %} hidden{% endif %}>no files</p>
+</div>
 {% endblock %}
 
 {% block content %}
@@ -10,19 +25,62 @@ Editing&#x2026;
     <p class="error">{{ error }}</p>
     {% endif %}
     <input type="hidden" name="base_hash" value="{{ base_hash }}" />
-    <textarea name="content" rows="30" spellcheck="false" autofocus>
+    <div class="toolbar">
+        <button type="button" class="insert-image">insert image</button>
+        <button type="button" class="toggle-preview" aria-pressed="false"
+                title="show a live preview of the page (Ctrl+Shift+Enter)">preview</button>
+        <span class="preview-status" aria-live="polite"></span>
+    </div>
+    <div class="edit-area">
+        <textarea name="content" rows="30" spellcheck="false" autofocus>
 {{ content }}</textarea>
+        <div class="preview" hidden></div>
+    </div>
     <label>
         commit message:
-        <input type="text" name="message" value="{{ message }}" required />
+        <input type="text" name="message" value="{{ message }}" placeholder="update /{{ page_path }}" />
     </label>
     <div class="buttons">
         <button type="submit">Save</button>
         <a href="{{ app_path }}page/{{ page_path }}">cancel</a>
     </div>
 </form>
+
+<dialog class="image-picker">
+    <div class="image-picker-header">
+        <h2>Images in <em>/{{ curr_dir }}</em></h2>
+        <button type="button" class="close" title="close">&#x2715;</button>
+    </div>
+    {% if images %}
+    <ul class="image-picker-list">
+        {% for name in images %}
+        <li>
+            <button type="button" data-name="{{ name }}" title="{{ name }}">
+                <img alt="" loading="lazy"
+                     data-src="{{ app_path }}page/{% if curr_dir %}{{ curr_dir|urlencode }}/{% endif %}{{ name|urlencode }}?width=200" />
+                <span>{{ name }}</span>
+            </button>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p>There are no images in this directory. Upload one first (on the page view).</p>
+    {% endif %}
+</dialog>
 {% endblock %}
 
 {% block footer %}
 <p>editing <strong>{{ page_path }}.md</strong> (Markdown)</p>
+{% endblock %}
+
+{% block script %}
+<script type="text/javascript">
+    require(['models/editor'], function (editor) {
+        editor.init({
+            appPath: {{ app_path|tojson }},
+            currDir: {{ curr_dir|tojson }},
+            pagePath: {{ page_path|tojson }}
+        });
+    });
+</script>
 {% endblock %}

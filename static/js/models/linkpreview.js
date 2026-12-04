@@ -17,7 +17,7 @@
 /**
  * Previews of external links:
  *  - a popup shown when hovering an external link
- *  - "link cards" - lists (and standalone paragraphs) of external links rendered as a grid of cards
+ *  - "link cards" - lists marked by the <!-- riki:link-cards --> comment rendered as a grid of cards
  *
  * All the data come from Riki's /_preview service (which fetches and caches them server-side).
  * Note: fetched metadata are untrusted - they are inserted via textContent only.
@@ -27,7 +27,6 @@ define([], function () {
 
     const MAX_PARALLEL = 4;
     const HOVER_DELAY_MS = 400;
-    const MAX_PARAGRAPH_NOTE_LEN = 200;
 
     let appPath = '/';
     const cache = new Map();
@@ -243,32 +242,65 @@ define([], function () {
 
     // ---------------- link cards ------------------------
 
+    const MARKER = /^\s*riki:link-cards\s*$/;
+
     function isSignificant(node) {
         return node.nodeType === Node.ELEMENT_NODE ||
             (node.nodeType === Node.TEXT_NODE && node.nodeValue.trim() !== '');
     }
 
+    function isList(node) {
+        return node.nodeType === Node.ELEMENT_NODE && (node.tagName === 'UL' || node.tagName === 'OL');
+    }
+
     /**
-     * If the container starts with an external link, return the link and the remaining
+     * Return item's own content nodes (i.e. without nested lists). Contents of a leading
+     * <p> (produced by "loose" markdown lists) are inlined.
+     */
+    function ownNodes(li) {
+        const nodes = [];
+        Array.prototype.forEach.call(li.childNodes, function (n) {
+            if (isList(n)) {
+                return;
+            }
+            if (n.nodeType === Node.ELEMENT_NODE && n.tagName === 'P' && !nodes.some(isSignificant)) {
+                Array.prototype.push.apply(nodes, n.childNodes);
+
+            } else {
+                nodes.push(n);
+            }
+        });
+        return nodes;
+    }
+
+    /**
+     * Walk a (possibly nested) list depth-first and return a flat list of items' own contents
+     */
+    function flattenList(list, ans) {
+        Array.prototype.forEach.call(list.children, function (li) {
+            if (li.tagName !== 'LI') {
+                return;
+            }
+            ans.push(ownNodes(li));
+            Array.prototype.forEach.call(li.children, function (c) {
+                if (isList(c)) {
+                    flattenList(c, ans);
+                }
+            });
+        });
+        return ans;
+    }
+
+    /**
+     * If the nodes start with an external link, return the link and the remaining
      * nodes (a user's note), otherwise null.
      */
-    function analyzeLinkItem(container) {
-        if (container.querySelector('ul, ol, table, pre, h1, h2, h3, h4, h5, h6')) {
+    function analyzeLinkItem(nodes) {
+        const first = nodes.findIndex(isSignificant);
+        if (first < 0 || nodes[first].tagName !== 'A' || !nodes[first].classList.contains('external')) {
             return null;
         }
-        let nodes = Array.prototype.filter.call(container.childNodes, isSignificant);
-        // "loose" markdown lists wrap the item contents in <p>
-        if (nodes.length === 1 && nodes[0].tagName === 'P') {
-            container = nodes[0];
-            nodes = Array.prototype.filter.call(container.childNodes, isSignificant);
-        }
-        if (nodes.length === 0 || nodes[0].tagName !== 'A' || !nodes[0].classList.contains('external')) {
-            return null;
-        }
-        const link = nodes[0];
-        const note = Array.prototype.slice.call(
-            container.childNodes, Array.prototype.indexOf.call(container.childNodes, link) + 1);
-        return {link: link, note: note};
+        return {link: nodes[first], note: nodes.slice(first + 1)};
     }
 
     /**
@@ -285,10 +317,6 @@ define([], function () {
             note.shift();
         }
         return note;
-    }
-
-    function noteLength(item) {
-        return item.note.reduce(function (acc, n) { return acc + n.textContent.length; }, 0);
     }
 
     function buildCard(tag, item, observer) {
@@ -355,7 +383,31 @@ define([], function () {
         return card;
     }
 
+    /**
+     * Find lists preceded by the <!-- riki:link-cards --> comment
+     */
+    function findMarkedLists(root) {
+        const ans = [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+        while (walker.nextNode()) {
+            if (MARKER.test(walker.currentNode.nodeValue)) {
+                let next = walker.currentNode.nextSibling;
+                while (next && !isSignificant(next)) {
+                    next = next.nextSibling;
+                }
+                if (next && isList(next)) {
+                    ans.push(next);
+                }
+            }
+        }
+        return ans;
+    }
+
     function initLinkCards(root) {
+        const lists = findMarkedLists(root);
+        if (lists.length === 0) {
+            return;
+        }
         const observer = 'IntersectionObserver' in window ?
             new IntersectionObserver(function (entries) {
                 entries.forEach(function (entry) {
@@ -367,51 +419,33 @@ define([], function () {
             }, {rootMargin: '300px'}) :
             null;
 
-        // 1) lists where each item starts with an external link
-        root.querySelectorAll('ul, ol').forEach(function (list) {
-            const items = Array.prototype.filter.call(list.children, function (c) { return c.tagName === 'LI'; });
-            if (items.length === 0 || items.length !== list.children.length) {
-                return;
-            }
-            const analyzed = items.map(analyzeLinkItem);
-            if (analyzed.some(function (a) { return a === null; })) {
-                return;
-            }
+        lists.forEach(function (list) {
             const grid = el('ul', 'link-cards');
-            analyzed.forEach(function (item) {
-                grid.appendChild(buildCard('li', item, observer));
+            flattenList(list, []).forEach(function (nodes) {
+                const item = analyzeLinkItem(nodes);
+                if (item) {
+                    grid.appendChild(buildCard('li', item, observer));
+
+                } else if (nodes.some(isSignificant)) {
+                    // items without a leading external link (e.g. a group name of a nested list)
+                    // are kept as full-width labels
+                    const label = el('li', 'link-cards-label');
+                    nodes.forEach(function (n) { label.appendChild(n); });
+                    grid.appendChild(label);
+                }
             });
             list.parentNode.replaceChild(grid, list);
-        });
-
-        // 2) runs of top-level paragraphs consisting of an external link (and a short note)
-        let run = null;
-        Array.prototype.slice.call(root.children).forEach(function (child) {
-            const item = child.tagName === 'P' ? analyzeLinkItem(child) : null;
-            if (item && noteLength(item) <= MAX_PARAGRAPH_NOTE_LEN) {
-                if (!run) {
-                    run = el('div', 'link-cards');
-                    root.insertBefore(run, child);
-                }
-                run.appendChild(buildCard('div', item, observer));
-                child.remove();
-
-            } else {
-                run = null;
-            }
         });
     }
 
     return {
         /**
          * @param {Element} root page content element (external links must already have the 'external' class)
-         * @param {{appPath: string, linkCards: boolean}} conf
+         * @param {{appPath: string}} conf
          */
         init: function (root, conf) {
             appPath = conf.appPath;
-            if (conf.linkCards) {
-                initLinkCards(root);
-            }
+            initLinkCards(root);
             initHoverPreviews(root);
         }
     };

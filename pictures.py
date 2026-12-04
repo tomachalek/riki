@@ -108,7 +108,7 @@ def get_resized_image(cache_dir: str, path: str, width: int, normalize: bool) ->
     size = (int(width), calc_size(img, width))
     thumb_path = get_thumbnail_path(cache_dir, path, size)
     if not os.path.isfile(thumb_path):
-        img.thumbnail(size, Image.ANTIALIAS)
+        img.thumbnail(size, Image.LANCZOS)  # (ANTIALIAS was removed in Pillow 10)
         if img.size[0] < img.size[1] and normalize:
             img = img.crop((0, 0, size[0], int(round(200. * 3 / 4))))
         if img.mode != 'RGB':

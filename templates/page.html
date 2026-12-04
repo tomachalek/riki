@@ -24,9 +24,8 @@
     require(['models/page'], function (page) {
         page.init({
             appPath: {{ app_path|tojson }},
-            linkPreview: {{ enable_link_preview|tojson }},
-            linkCards: {{ (enable_link_preview and link_cards)|tojson }}
+            linkPreview: {{ enable_link_preview|tojson }}
         });
     });
 </script>
-{% endblock %}
+{% endblock %}
