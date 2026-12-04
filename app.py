@@ -32,6 +32,7 @@ import markdown
 from jinja2 import Environment, FileSystemLoader, FileSystemBytecodeCache, select_autoescape
 from markupsafe import Markup
 import pymdownx.emoji
+import xml.etree.ElementTree as etree
 
 import files
 import linkpreview
@@ -76,13 +77,26 @@ setup_logger(str(conf.log_path))
 logging.getLogger(__name__).info('using Riki configuration %s', conf_path)
 
 
+def emoji_to_unicode(index, shortname, alias, uc, alt, title, category, options, md):
+    """
+    Renders an emoji shortcode (e.g. :worried:) as a native Unicode emoji character
+    (i.e. no images or external services are needed, the client's emoji font is used).
+    """
+    name = alias or shortname  # keep the name the author wrote (e.g. :+1: instead of :thumbsup:)
+    elm = etree.Element('span', {'class': 'emoji', 'title': name, 'role': 'img', 'aria-label': name.strip(':')})
+    # chars like U+2764 (heart) default to the plain text presentation - ask for the colored one
+    elm.text = alt + '\ufe0f' if len(alt) == 1 else alt
+    return elm
+
+
+# emoji shortcodes are always enabled
+MARKDOWN_EXTENSIONS = list(dict.fromkeys(conf.markdown_extensions + ['pymdownx.emoji']))
+
 markdown_config = {
     'pymdownx.emoji': {
+        # the index contains both the GitHub/Slack-style (:+1:, :sweat_smile:) and EmojiOne names
         'emoji_index': pymdownx.emoji.twemoji,
-        'emoji_generator': pymdownx.emoji.to_svg,
-        'options': {
-            'image_path': conf.emoji_cdn_url
-        }
+        'emoji_generator': emoji_to_unicode,
     },
     'pymdownx.arithmatex': {
         'generic': True,
@@ -122,7 +136,7 @@ def render_markdown(source: str) -> str:
     """
     return markdown.markdown(
         source,
-        extensions=conf.markdown_extensions,
+        extensions=MARKDOWN_EXTENSIONS,
         extension_configs=markdown_config)
 
 

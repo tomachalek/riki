@@ -103,6 +103,12 @@ a leading separator like ` - ` or `: ` is removed). Nested lists are rendered fl
 a leading external link (e.g. a group name like *Tools* above) are kept as full-width labels.
 Link cards require `linkPreviewCacheDir` to be set.
 
+### Emoji
+
+Emoji shortcodes like `:worried:`, `:sunglasses:`, `:+1:` or `:tada:` are replaced by the
+respective emoji characters (GitHub/Slack-style names work). They are rendered by the reader's
+system emoji font, so no images or external services are needed.
+
 ### Directory index
 
 There is no need to include `index.md` into each directory. In case Riki does not found one,

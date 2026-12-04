@@ -350,8 +350,13 @@ section.main img[src$='#max800'] {
     object-fit: contain;
 }
 
-section.main img.twemoji {
-    width: 1.2em;
+section.main span.emoji {
+    /* native emoji fonts first; Noto Color Emoji (web font, see layout.html) as a fallback for
+       systems without a color emoji font and for emoji missing in an older system font */
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif;
+    font-style: normal;
+    font-weight: normal;
+    line-height: 1;
 }
 
 section.main table {
