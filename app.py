@@ -15,6 +15,7 @@
 import asyncio
 import hashlib
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -151,6 +152,14 @@ class DirMetadata(DataClassJsonMixin):
     directory_type: Optional[str] = 'page'
 
     description: Optional[str] = None
+
+    background_color: Optional[str] = None
+
+    def __post_init__(self):
+        # Only pass a hex color from metadata to the inline CSS declaration.
+        if not isinstance(self.background_color, str) or not re.fullmatch(
+                r'#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?', self.background_color):
+            self.background_color = None
 
 
 class ActionHelper:
@@ -318,10 +327,11 @@ class Page(Action):
         pelms = page_fs_path.rsplit('.', 1)
         page_suff = None if len(pelms) < 2 else pelms[-1]
 
-        if self.dir_metadata.directory_type == 'gallery':
+        metadata = self.dir_metadata
+        if metadata.directory_type == 'gallery':
             raise web.HTTPSeeOther(f'{APP_PATH}gallery/{self.riki_path}/index')
         if files.page_is_dir(page_fs_path):
-            if self.dir_metadata.directory_type == 'page':
+            if metadata.directory_type == 'page':
                 raise web.HTTPSeeOther(f'{APP_PATH}page/{self.riki_path}/index')
             raise web.HTTPServerError(text='Unknown page type')
         if page_suff and page_suff in appconf.RAW_FILES:
@@ -360,6 +370,7 @@ class Page(Action):
 
         data = {
             'html': inner_html,
+            'background_color': metadata.background_color,
             'page_list': self.generate_page_list(curr_dir_fs) if dir_exists else [],
             'path_elms': path_elms,
             'page_info': page_info,
@@ -441,13 +452,15 @@ class Gallery(Action):
             info = files.get_file_info(img, path_prefix=self.data_dir)
             info.metadata = pictures.get_metadata(img)
             extended.append(info)
+        metadata = self.dir_metadata
         values = {
             'files': extended,
             'page_list': [],
             'path_elms': path_dir_elms(self.riki_path),
             'curr_dir_name': self.get_current_dirname(self.riki_path),
             'num_files': self.get_num_files(gallery_fs_dir),
-            'description': self.dir_metadata.description,
+            'description': metadata.description,
+            'background_color': metadata.background_color,
         }
         return self.response_html('gallery.html', values)
 
