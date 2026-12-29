@@ -61,11 +61,23 @@ Nginx, raise its `client_max_body_size` (default 1 MB) accordingly.
 
 ### Transforming a directory into a picture gallery
 
-Into a respective directory, put the following JSON file:
+Put the following in the directory's `metadata.json` file:
 
 ```json
 {"directoryType": "gallery"}
 ```
+
+### Setting a directory's background color
+
+Set `backgroundColor` in a directory's `metadata.json` to change the background of the main
+content area for pages, the directory index or a gallery in that directory.
+
+```json
+{"backgroundColor": "#fff4de"}
+```
+
+Use a hex color in `#RGB` or `#RRGGBB` format. Missing or invalid values keep the default
+background. Each subdirectory uses its own metadata. Restart Riki to reload cached metadata.
 
 ### Previews of external links
 

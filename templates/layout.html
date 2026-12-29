@@ -97,7 +97,7 @@
                 </form>
                 {% endif %}
             </menu>
-            <section class="main">
+            <section class="main"{% if background_color %} style="background-color: {{ background_color }}"{% endif %}>
                 {% block content %}
                 {% endblock %}
             </section>
